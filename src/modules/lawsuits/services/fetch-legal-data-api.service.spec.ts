@@ -190,6 +190,23 @@ describe('FetchLegalDataApiService', () => {
     ]);
   });
 
+  it('aceita resposta sem partes e sem instâncias', async () => {
+    const resposta = respostaLegalData();
+    const semListas: Record<string, unknown> = { ...resposta.data };
+    delete semListas.partes;
+    delete semListas.instancias;
+    mockedGet.mockResolvedValue({ data: { data: semListas } });
+
+    const result = await service.execute(numeroCnj, parsed);
+
+    expect(result).toMatchObject({
+      numInstancias: '-1',
+      partes: [],
+      movimentacoes: [],
+      instancias: [],
+    });
+  });
+
   it('devolve null no 404 (processo ausente ou em segredo)', async () => {
     mockedGet.mockRejectedValue({ response: { status: 404 } });
 

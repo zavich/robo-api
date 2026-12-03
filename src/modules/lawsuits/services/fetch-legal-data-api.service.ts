@@ -117,9 +117,12 @@ function texto(valor: boolean | number | null | undefined): string | null {
 // o Athena devolvia string), para o front não mudar. O legal-data-api só
 // entrega processos com SUCESSO e fora de segredo; o resto vira 404.
 function toPainel(processo: LegalDataLawsuit, parsed: ParsedCnj) {
-  const movimentacoes = processo.instancias
+  // Listas ausentes contam como vazias, em vez de virar TypeError e um log de
+  // falha de consulta enganoso.
+  const instancias = processo.instancias ?? [];
+  const movimentacoes = instancias
     .flatMap((inst) =>
-      inst.movimentacoes.map((mov) => ({
+      (inst.movimentacoes ?? []).map((mov) => ({
         instanciaId: inst.instancia_id,
         grau: inst.grau,
         movimentacaoId: mov.movimentacao_id,
@@ -144,11 +147,12 @@ function toPainel(processo: LegalDataLawsuit, parsed: ParsedCnj) {
     motivoErro: null,
     enriquecidoEm: null,
     origem: null,
-    numInstancias: String(processo.instancias.length),
+    // -1 para "sem instâncias", como o webhook grava (save-webhook-to-athena).
+    numInstancias: String(instancias.length > 0 ? instancias.length : -1),
     trt: processo.trt,
     anoProcesso: String(parsed.anoProcesso),
     partes: semDuplicatas(
-      processo.partes
+      (processo.partes ?? [])
         .filter((parte) => parte.nome)
         .map((parte) => ({
           parteId: parte.parte_id,
@@ -163,7 +167,7 @@ function toPainel(processo: LegalDataLawsuit, parsed: ParsedCnj) {
         })),
     ),
     movimentacoes,
-    instancias: processo.instancias.map((inst) => ({
+    instancias: instancias.map((inst) => ({
       instanciaId: inst.instancia_id,
       grau: inst.grau,
       classe: inst.classe,
