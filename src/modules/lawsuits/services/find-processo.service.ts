@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import Redis from 'ioredis';
 import { AthenaQueryService } from './athena-query.service';
+import { FetchLegalDataApiService } from './fetch-legal-data-api.service';
 import { parseCnj } from '../utils/cnj.util';
 import { redisKeyForProcesso } from './cache-processo-to-redis.service';
 
@@ -63,6 +64,7 @@ export class FindProcessoService {
 
   constructor(
     private readonly athenaQueryService: AthenaQueryService,
+    private readonly fetchLegalDataApiService: FetchLegalDataApiService,
     @Inject('REDIS_CLIENT')
     private readonly redis: Redis,
   ) {}
@@ -86,9 +88,18 @@ export class FindProcessoService {
       return cached;
     }
 
-    // Sem cache no Redis desse usuário — cai direto pro Athena. Comunicacao
-    // spot fica fora dessa consulta (só o webhook e o
-    // `InsertLawsuitPlaceholderService` continuam lendo/escrevendo lá).
+    // Sem cache no Redis desse usuário: o DynamoDB, via legal-data-api, é a
+    // fonte de verdade. O Athena só entra quando o processo não está lá ou o
+    // legal-data-api não respondeu, porque as sincronizações disparadas pelo
+    // painel ainda gravam só nas tabelas do Athena (ver TriggerScrapingService).
+    // Comunicacao spot fica fora dessa consulta.
+    const doDynamo = await this.fetchLegalDataApiService.execute(
+      numeroCnj,
+      parsed,
+    );
+    if (doDynamo) {
+      return doDynamo;
+    }
     return this.queryAthena(numeroCnj, trt, anoProcesso);
   }
 
