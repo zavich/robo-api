@@ -31,6 +31,8 @@
 |----------|--------------|------|-----------|
 | `REDIS_URL` | redis config | string | URL conexao Redis |
 | `SCRAPING_BASE_URL` | `insert-process.service.ts` | string | URL do scraping-fetch-robo (ex: `https://scraping-api.juri.capital`) |
+| `LEGAL_DATA_API_URL` | `fetch-legal-data-api.service.ts` | string | URL base do legal-data-api; a pesquisa por CNJ lê o DynamoDB por ele e só cai no Athena se o processo não estiver lá. Vazio desliga |
+| `LEGAL_DATA_API_KEY` | `fetch-legal-data-api.service.ts` | string | `x-api-key` de um tenant do legal-data-api. Vazio desliga |
 | `PIPEDRIVE_PROSOLUTTI_URL` | `pipedrive.ts` | string | URL base Pipedrive API (ex: `https://api.pipedrive.com`) |
 | `PIPEDRIVE_PROSOLUTTI_TOKEN` | `pipedrive.ts` | string | Token API Pipedrive |
 | `GOOGLE_PROJECT_ID` | `vertex-AI.service.ts` | string | GCP project ID para Vertex AI |

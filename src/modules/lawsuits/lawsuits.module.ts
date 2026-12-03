@@ -10,6 +10,7 @@ import { CacheProcessoToRedisService } from './services/cache-processo-to-redis.
 import { SearchNewLawsuitService } from './services/search-new-lawsuit.service';
 import { InsertLawsuitPlaceholderService } from './services/insert-lawsuit-placeholder.service';
 import { FetchComunicacaoSpotService } from './services/fetch-comunicacao-spot.service';
+import { FetchLegalDataApiService } from './services/fetch-legal-data-api.service';
 
 @Module({
   controllers: [LawsuitsController],
@@ -24,6 +25,7 @@ import { FetchComunicacaoSpotService } from './services/fetch-comunicacao-spot.s
     SearchNewLawsuitService,
     InsertLawsuitPlaceholderService,
     FetchComunicacaoSpotService,
+    FetchLegalDataApiService,
   ],
   exports: [
     FindProcessoService,

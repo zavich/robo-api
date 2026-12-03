@@ -7,17 +7,26 @@ const userId = 'user-a';
 
 describe('FindProcessoService', () => {
   let athenaQueryService: { query: jest.Mock };
+  let fetchLegalDataApiService: { execute: jest.Mock };
   let redis: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
   let service: FindProcessoService;
 
   beforeEach(() => {
     athenaQueryService = { query: jest.fn() };
+    // Padrão: legal-data-api não configurado, para os testes do Athena.
+    fetchLegalDataApiService = {
+      execute: jest.fn().mockResolvedValue(undefined),
+    };
     redis = {
       get: jest.fn(),
       set: jest.fn().mockResolvedValue('OK'),
       del: jest.fn().mockResolvedValue(1),
     };
-    service = new FindProcessoService(athenaQueryService as any, redis as any);
+    service = new FindProcessoService(
+      athenaQueryService as any,
+      fetchLegalDataApiService as any,
+      redis as any,
+    );
   });
 
   it('lança BadRequestException pra número de CNJ inválido', async () => {
@@ -96,5 +105,39 @@ describe('FindProcessoService', () => {
     // Caminho da consulta ("banco") não escreve no Redis por usuário nenhum —
     // Redis fica reservado só pro fluxo de scraping.
     expect(redis.set).not.toHaveBeenCalled();
+  });
+
+  it('devolve o processo do DynamoDB (legal-data-api) sem consultar o Athena', async () => {
+    redis.get.mockResolvedValue(null);
+    const doDynamo = { cnjNumber: numeroCnj, statusColeta: 'SUCESSO' };
+    fetchLegalDataApiService.execute.mockResolvedValue(doDynamo);
+
+    const result = await service.execute(numeroCnj, userId);
+
+    expect(fetchLegalDataApiService.execute).toHaveBeenCalledWith(numeroCnj, {
+      trt: 'TRT2',
+      anoProcesso: 2023,
+    });
+    expect(result).toBe(doDynamo);
+    expect(athenaQueryService.query).not.toHaveBeenCalled();
+  });
+
+  it('cai pro Athena quando o processo não está no DynamoDB', async () => {
+    redis.get.mockResolvedValue(null);
+    fetchLegalDataApiService.execute.mockResolvedValue(null);
+    athenaQueryService.query.mockResolvedValue([]);
+
+    const result = await service.execute(numeroCnj, userId);
+
+    expect(athenaQueryService.query).toHaveBeenCalled();
+    expect(result).toBeNull();
+  });
+
+  it('não consulta o legal-data-api quando há cache do usuário no Redis', async () => {
+    redis.get.mockResolvedValue(JSON.stringify({ cnjNumber: numeroCnj }));
+
+    await service.execute(numeroCnj, userId);
+
+    expect(fetchLegalDataApiService.execute).not.toHaveBeenCalled();
   });
 });
