@@ -159,6 +159,37 @@ describe('FetchLegalDataApiService', () => {
     });
   });
 
+  it('remove partes repetidas, mas mantém o advogado em cada representado', async () => {
+    const resposta = respostaLegalData();
+    const advogado = {
+      instancia_id: '10',
+      parte_id: '3',
+      tipo: 'ADVOGADO',
+      polo: 'ATIVO',
+      nome: 'ADVOGADO A',
+      doc_tipo: null,
+      doc_numero: null,
+      advogado_de: '1',
+      principal: false,
+    };
+    resposta.data.partes = [
+      resposta.data.partes[0],
+      { ...resposta.data.partes[0] },
+      advogado,
+      { ...advogado },
+      { ...advogado, advogado_de: '4' },
+    ];
+    mockedGet.mockResolvedValue({ data: resposta });
+
+    const result = await service.execute(numeroCnj, parsed);
+
+    expect(result?.partes.map((p) => [p.parteId, p.advogadoDe])).toEqual([
+      ['1', null],
+      ['3', '1'],
+      ['3', '4'],
+    ]);
+  });
+
   it('devolve null no 404 (processo ausente ou em segredo)', async () => {
     mockedGet.mockRejectedValue({ response: { status: 404 } });
 

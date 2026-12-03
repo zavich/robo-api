@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import axios, { AxiosError } from 'axios';
 import { ParsedCnj } from '../utils/cnj.util';
 
-const TIMEOUT_MS = 10_000;
+// A leitura no legal-data-api leva ~2 s (até ~4 s a frio). Acima disso a
+// pesquisa segue para o fallback, em vez de segurar a request e o disparo da
+// sincronização, que também passa por aqui (markAsSincronizando).
+const TIMEOUT_MS = 5_000;
 
 // Contrato de GET /v1/lawsuits/:cnj do legal-data-api (LawsuitResponse lá),
 // só com os campos que o painel usa.
@@ -93,6 +96,19 @@ export class FetchLegalDataApiService {
   }
 }
 
+// Igual ao SELECT DISTINCT do Athena: a mesma parte pode vir repetida quando o
+// processo foi coletado mais de uma vez. A linha inteira entra na chave porque
+// (instancia, parte) não é única: o advogado tem uma linha por representado.
+function semDuplicatas<T>(linhas: T[]): T[] {
+  const vistas = new Set<string>();
+  return linhas.filter((linha) => {
+    const chave = JSON.stringify(linha);
+    if (vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
+}
+
 function texto(valor: boolean | number | null | undefined): string | null {
   return valor == null ? null : String(valor);
 }
@@ -131,19 +147,21 @@ function toPainel(processo: LegalDataLawsuit, parsed: ParsedCnj) {
     numInstancias: String(processo.instancias.length),
     trt: processo.trt,
     anoProcesso: String(parsed.anoProcesso),
-    partes: processo.partes
-      .filter((parte) => parte.nome)
-      .map((parte) => ({
-        parteId: parte.parte_id,
-        instanciaId: parte.instancia_id,
-        tipo: parte.tipo,
-        polo: parte.polo,
-        nome: parte.nome,
-        docTipo: parte.doc_tipo,
-        docNumero: parte.doc_numero,
-        advogadoDe: parte.advogado_de,
-        principal: texto(parte.principal),
-      })),
+    partes: semDuplicatas(
+      processo.partes
+        .filter((parte) => parte.nome)
+        .map((parte) => ({
+          parteId: parte.parte_id,
+          instanciaId: parte.instancia_id,
+          tipo: parte.tipo,
+          polo: parte.polo,
+          nome: parte.nome,
+          docTipo: parte.doc_tipo,
+          docNumero: parte.doc_numero,
+          advogadoDe: parte.advogado_de,
+          principal: texto(parte.principal),
+        })),
+    ),
     movimentacoes,
     instancias: processo.instancias.map((inst) => ({
       instanciaId: inst.instancia_id,
