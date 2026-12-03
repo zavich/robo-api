@@ -43,6 +43,10 @@
         {
           "name": "PORT",
           "value": "8080"
+        },
+        {
+          "name": "LEGAL_DATA_API_URL",
+          "value": "http://api.legal-data-api.internal:3000"
         }
       ],
       "secrets": [
@@ -206,6 +210,10 @@
         {
           "name": "FRONTEND_URL",
           "valueFrom": "<SECRET_ARN_PREFIX>:FRONTEND_URL::"
+        },
+        {
+          "name": "LEGAL_DATA_API_KEY",
+          "valueFrom": "<SECRET_ARN_PREFIX>:LEGAL_DATA_API_KEY::"
         }
       ],
 
